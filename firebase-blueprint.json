@@ -1,0 +1,498 @@
+{
+  "entities": {
+    "Player": {
+      "title": "Player",
+      "description": "Public competitive WWE 2K competitor profile and Elo leaderboard statistics (strictly free of PII).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "gamertag": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 24,
+          "pattern": "^[a-zA-Z0-9_\\- ]+$"
+        },
+        "platform": {
+          "type": "string",
+          "enum": ["PS5", "Xbox Series X", "PC"]
+        },
+        "buildArchetype": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "region": {
+          "type": "string",
+          "enum": ["NA-East", "NA-West", "EU", "APAC"]
+        },
+        "elo": {
+          "type": "number"
+        },
+        "wins": {
+          "type": "number"
+        },
+        "losses": {
+          "type": "number"
+        },
+        "pointsFor": {
+          "type": "number"
+        },
+        "pointsAgainst": {
+          "type": "number"
+        },
+        "streak": {
+          "type": "number"
+        },
+        "tournamentsWon": {
+          "type": "number"
+        },
+        "lastMatchId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "gamertag",
+        "platform",
+        "buildArchetype",
+        "region",
+        "elo",
+        "wins",
+        "losses",
+        "pointsFor",
+        "pointsAgainst",
+        "streak",
+        "tournamentsWon",
+        "visibility",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserPrivate": {
+      "title": "UserPrivate",
+      "description": "Isolated PII and private account preferences accessible only to the owning user or commissioner.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 254
+        },
+        "notifyMatches": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "notifyMatches", "createdAt", "updatedAt"]
+    },
+    "Tournament": {
+      "title": "Tournament",
+      "description": "Online WWE 2K championship tournament with bracket format, match stipulation, capacity, and status.",
+      "type": "object",
+      "properties": {
+        "organizerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "organizerGamertag": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 24
+        },
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["1v1 Singles", "Extreme Rules", "Steel Cage", "Hell in a Cell", "Ladder Match", "Tag Team 2v2"]
+        },
+        "platform": {
+          "type": "string",
+          "enum": ["Crossplay", "PS5", "Xbox Series X"]
+        },
+        "format": {
+          "type": "string",
+          "enum": ["Single Elimination"]
+        },
+        "maxPlayers": {
+          "type": "number"
+        },
+        "participantCount": {
+          "type": "number"
+        },
+        "prizeLabel": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "entryLabel": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32
+        },
+        "startsAtLabel": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "rulesSummary": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300
+        },
+        "status": {
+          "type": "string",
+          "enum": ["registration", "in_progress", "completed"]
+        },
+        "championId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "championGamertag": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "organizerId",
+        "organizerGamertag",
+        "title",
+        "mode",
+        "platform",
+        "format",
+        "maxPlayers",
+        "participantCount",
+        "prizeLabel",
+        "entryLabel",
+        "startsAtLabel",
+        "rulesSummary",
+        "status",
+        "visibility",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TournamentParticipant": {
+      "title": "TournamentParticipant",
+      "description": "Registered competitor seed inside a WWE 2K tournament subcollection.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "tournamentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "gamertag": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 24
+        },
+        "platform": {
+          "type": "string",
+          "enum": ["PS5", "Xbox Series X", "PC"]
+        },
+        "eloAtJoin": {
+          "type": "number"
+        },
+        "seed": {
+          "type": "number"
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public"]
+        },
+        "joinedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "tournamentId",
+        "gamertag",
+        "platform",
+        "eloAtJoin",
+        "seed",
+        "visibility",
+        "joinedAt"
+      ]
+    },
+    "Match": {
+      "title": "Match",
+      "description": "Competitive WWE 2K match challenge or tournament bracket bout with result verification.",
+      "type": "object",
+      "properties": {
+        "hostId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "hostGamertag": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 24
+        },
+        "opponentId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "opponentGamertag": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "tournamentId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "tournamentTitle": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "roundLabel": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32
+        },
+        "bracketSlot": {
+          "type": "number"
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["1v1 Singles", "Extreme Rules", "Steel Cage", "Hell in a Cell", "Ladder Match", "Tag Team 2v2"]
+        },
+        "platform": {
+          "type": "string",
+          "enum": ["Crossplay", "PS5", "Xbox Series X"]
+        },
+        "quarterLength": {
+          "type": "string",
+          "enum": ["Standard 1-Fall", "2-out-of-3 Falls", "Iron Man 15m", "No DQ"]
+        },
+        "hostScore": {
+          "type": "number"
+        },
+        "opponentScore": {
+          "type": "number"
+        },
+        "reportedBy": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "winnerId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "in_progress", "pending_confirm", "completed", "disputed", "cancelled"]
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "hostId",
+        "hostGamertag",
+        "roundLabel",
+        "mode",
+        "platform",
+        "quarterLength",
+        "hostScore",
+        "opponentScore",
+        "status",
+        "visibility",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LeagueMeta": {
+      "title": "LeagueMeta",
+      "description": "Idempotent sentinel record for initial league dataset initialization.",
+      "type": "object",
+      "properties": {
+        "seededBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "seededAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["seededBy", "seededAt"]
+    },
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "League commissioner privilege document.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "grantedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "grantedAt"]
+    },
+    "SiteConfig": {
+      "title": "SiteConfig",
+      "description": "Public website branding, copy, navigation labels, theme accent, and announcement configuration managed by the league owner.",
+      "type": "object",
+      "properties": {
+        "brandName": { "type": "string", "minLength": 1, "maxLength": 24 },
+        "brandFullName": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "accentTheme": { "type": "string", "enum": ["crimson", "gold", "cobalt", "emerald"] },
+        "announcementText": { "type": "string", "maxLength": 160 },
+        "heroKicker": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "heroTitle": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "heroSubtitle": { "type": "string", "minLength": 3, "maxLength": 280 },
+        "heroCtaSignedIn": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "heroCtaSignedOut": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "heroBannerCaption": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "heroBannerTitle": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "heroImageUrl": { "type": "string", "maxLength": 500 },
+        "navTournamentsLabel": { "type": "string", "minLength": 2, "maxLength": 24 },
+        "navMatchesLabel": { "type": "string", "minLength": 2, "maxLength": 24 },
+        "navRankingsLabel": { "type": "string", "minLength": 2, "maxLength": 24 },
+        "navCareerLabel": { "type": "string", "minLength": 2, "maxLength": 24 },
+        "kpiRosterLabel": { "type": "string", "minLength": 2, "maxLength": 32 },
+        "kpiTournamentsLabel": { "type": "string", "minLength": 2, "maxLength": 32 },
+        "kpiMatchesLabel": { "type": "string", "minLength": 2, "maxLength": 32 },
+        "kpiTopEloLabel": { "type": "string", "minLength": 2, "maxLength": 32 },
+        "footerTagline": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "visibility": { "type": "string", "enum": ["public"] },
+        "updatedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "brandName",
+        "brandFullName",
+        "accentTheme",
+        "announcementText",
+        "heroKicker",
+        "heroTitle",
+        "heroSubtitle",
+        "heroCtaSignedIn",
+        "heroCtaSignedOut",
+        "heroBannerCaption",
+        "heroBannerTitle",
+        "heroImageUrl",
+        "navTournamentsLabel",
+        "navMatchesLabel",
+        "navRankingsLabel",
+        "navCareerLabel",
+        "kpiRosterLabel",
+        "kpiTournamentsLabel",
+        "kpiMatchesLabel",
+        "kpiTopEloLabel",
+        "footerTagline",
+        "visibility",
+        "updatedBy",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/players/{playerId}": {
+      "schema": { "$ref": "#/entities/Player" },
+      "description": "Public competitive WWE 2K competitor profiles and Elo leaderboard entries."
+    },
+    "/userPrivate/{userId}": {
+      "schema": { "$ref": "#/entities/UserPrivate" },
+      "description": "Strictly isolated user PII and notification settings."
+    },
+    "/tournaments/{tournamentId}": {
+      "schema": { "$ref": "#/entities/Tournament" },
+      "description": "Public online WWE 2K tournaments."
+    },
+    "/tournaments/{tournamentId}/participants/{participantId}": {
+      "schema": { "$ref": "#/entities/TournamentParticipant" },
+      "description": "Registered competitors inside each tournament."
+    },
+    "/matches/{matchId}": {
+      "schema": { "$ref": "#/entities/Match" },
+      "description": "Public WWE 2K match challenges and tournament bracket bouts."
+    },
+    "/leagueMeta/{docId}": {
+      "schema": { "$ref": "#/entities/LeagueMeta" },
+      "description": "Sentinel tracking initial league data seeding."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRole" },
+      "description": "League commissioner privilege docs."
+    },
+    "/siteConfig/{configId}": {
+      "schema": { "$ref": "#/entities/SiteConfig" },
+      "description": "Owner-managed live site customization settings."
+    }
+  }
+}

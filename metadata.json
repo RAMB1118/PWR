@@ -1,0 +1,6 @@
+{
+  "name": "Hardwood 2K",
+  "description": "Competitive online NBA 2K tournaments, head-to-head match lobbies, and Elo leaderboards.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
