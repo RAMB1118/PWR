@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowRight, Sliders, Trophy } from 'lucide-react';
 import type { NavTab } from './Navbar';
-import type { SiteConfig } from '../types';
+import { SOW_LOGO_URL, type BrandPromotion, type SiteConfig } from '../types';
 import { ACCENT_THEMES } from '../utils/theme';
 
 interface HeroSectionProps {
@@ -9,6 +9,8 @@ interface HeroSectionProps {
   activeTournamentCount: number;
   completedMatchCount: number;
   topElo: number;
+  activeBrand: BrandPromotion;
+  onSelectBrand: (brand: BrandPromotion) => void;
   onNavigate: (tab: NavTab) => void;
   onPrimaryAction: () => void;
   isSignedIn: boolean;
@@ -22,6 +24,8 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   activeTournamentCount,
   completedMatchCount,
   topElo,
+  activeBrand,
+  onSelectBrand,
   onNavigate,
   onPrimaryAction,
   isSignedIn,
@@ -34,10 +38,12 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
 
   useEffect(() => {
     setImgFailed(false);
-  }, [config.heroImageUrl]);
+  }, [config.heroImageUrl, activeBrand]);
 
   const heroSrc =
-    config.heroImageUrl.trim() || '/src/assets/images/hero_wwe_arena_1797402370959.jpg';
+    activeBrand === 'sow'
+      ? SOW_LOGO_URL
+      : config.heroImageUrl.trim() || '/src/assets/images/hero_wwe_arena_1797402370959.jpg';
 
   return (
     <section className="border-b border-white/10">
@@ -45,6 +51,41 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
           {/* Left editorial proposition */}
           <div className="lg:col-span-6 flex flex-col justify-center py-4 space-y-6">
+            <div className="flex flex-wrap items-center gap-3">
+              <div
+                role="tablist"
+                aria-label="Promotion brand tab"
+                className="inline-flex items-center p-1 rounded-lg bg-[#12151B] border border-white/10"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeBrand === 'pwr'}
+                  onClick={() => onSelectBrand('pwr')}
+                  className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                    activeBrand === 'pwr'
+                      ? theme.activeSegment
+                      : 'text-gray-400 hover:text-white'
+                  }`}
+                >
+                  PWR · Pro Wrestling Republic
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={activeBrand === 'sow'}
+                  onClick={() => onSelectBrand('sow')}
+                  className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                    activeBrand === 'sow'
+                      ? theme.activeSegment
+                      : 'text-gray-400 hover:text-white'
+                  }`}
+                >
+                  SOW · SOW Wrestling
+                </button>
+              </div>
+            </div>
+
             <p className={`text-sm font-medium tracking-wide ${theme.highlightText}`}>
               {config.heroKicker}
             </p>
@@ -83,12 +124,16 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
             </div>
           </div>
 
-          {/* Right 16:9 focal arena visual */}
+          {/* Right 16:9 focal arena / promotion logo visual */}
           <div className="lg:col-span-6 relative rounded-xl overflow-hidden border border-white/10 bg-[#12151B] min-h-[260px] lg:min-h-[340px]">
             {!imgFailed ? (
               <img
                 src={heroSrc}
-                alt="Pro wrestling esports arena with illuminated ring under stadium spotlights"
+                alt={
+                  activeBrand === 'sow'
+                    ? 'SOW Wrestling metallic emblem on crimson camouflage backdrop'
+                    : 'Pro wrestling esports arena with illuminated ring under stadium spotlights'
+                }
                 referrerPolicy="no-referrer"
                 onError={() => setImgFailed(true)}
                 className="w-full h-full object-cover lg:h-full"
@@ -102,7 +147,11 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               </div>
             )}
             <div
-              className="absolute inset-0 bg-gradient-to-t from-[#090B0E]/90 via-[#090B0E]/30 to-transparent pointer-events-none"
+              className={`absolute inset-0 pointer-events-none ${
+                activeBrand === 'sow'
+                  ? 'bg-gradient-to-t from-[#090B0E]/85 via-transparent to-transparent'
+                  : 'bg-gradient-to-t from-[#090B0E]/90 via-[#090B0E]/30 to-transparent'
+              }`}
               aria-hidden="true"
             />
             <div className="absolute bottom-5 left-6 right-6 flex items-end justify-between gap-4">

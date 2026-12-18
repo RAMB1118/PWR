@@ -324,7 +324,11 @@ export const MatchesView: React.FC<MatchesViewProps> = ({
                 <div>
                   <div className="flex items-center justify-between gap-3 text-xs text-gray-400">
                     <span className="truncate">
-                      {m.tournamentTitle ? `${m.tournamentTitle} · ` : ''}
+                      {m.tournamentTitle
+                        ? `${m.tournamentTitle} · `
+                        : m.showTitle
+                        ? `${m.showTitle}${m.scheduledAtLabel ? ` (${m.scheduledAtLabel})` : ''} · `
+                        : ''}
                       {m.roundLabel} · {m.mode} · {m.platform} · {m.quarterLength}
                     </span>
                     <span

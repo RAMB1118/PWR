@@ -19,8 +19,13 @@ import {
 } from './firebase';
 import {
   DEFAULT_SITE_CONFIG,
+  SOW_LOGO_URL,
+  SOW_SITE_OVERRIDES,
+  type BrandPromotion,
+  type Championship,
   type MatchRecord,
   type PlayerProfile,
+  type RosterMessage,
   type SiteConfig,
   type Tournament,
 } from './types';
@@ -32,33 +37,63 @@ import {
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Navbar, type NavTab } from './components/Navbar';
 import { HeroSection } from './components/HeroSection';
+import { ChampionshipsView } from './components/ChampionshipsView';
+import { MatchCardSchedulerView } from './components/MatchCardSchedulerView';
 import { TournamentsView } from './components/TournamentsView';
 import { MatchesView } from './components/MatchesView';
 import { LeaderboardsView } from './components/LeaderboardsView';
 import { CareerView } from './components/CareerView';
+import { RosterChatView } from './components/RosterChatView';
 import { SiteCustomizerModal } from './components/SiteCustomizerModal';
 
 function LeagueShell() {
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [activeTab, setActiveTab] = useState<NavTab>('tournaments');
+  const [activeBrand, setActiveBrand] = useState<BrandPromotion>(() => {
+    try {
+      return localStorage.getItem('pwr_active_brand') === 'sow' ? 'sow' : 'pwr';
+    } catch {
+      return 'pwr';
+    }
+  });
   const [showCreateMatchModal, setShowCreateMatchModal] = useState(false);
   const [showCustomizer, setShowCustomizer] = useState(false);
 
   const [siteConfig, setSiteConfig] = useState<SiteConfig>(DEFAULT_SITE_CONFIG);
   const [players, setPlayers] = useState<PlayerProfile[]>([]);
+  const [championships, setChampionships] = useState<Championship[]>([]);
   const [tournaments, setTournaments] = useState<Tournament[]>([]);
   const [matches, setMatches] = useState<MatchRecord[]>([]);
+  const [chatMessages, setChatMessages] = useState<RosterMessage[]>([]);
 
   const [loadingPlayers, setLoadingPlayers] = useState(true);
+  const [loadingChampionships, setLoadingChampionships] = useState(true);
   const [loadingTournaments, setLoadingTournaments] = useState(true);
   const [loadingMatches, setLoadingMatches] = useState(true);
+  const [loadingChat, setLoadingChat] = useState(true);
 
   const [authError, setAuthError] = useState<string | null>(null);
   const [seeding, setSeeding] = useState(false);
   const [demoSeeded, setDemoSeeded] = useState(false);
 
   const mainSectionRef = useRef<HTMLDivElement | null>(null);
+
+  const effectiveSiteConfig = useMemo<SiteConfig>(() => {
+    if (activeBrand === 'sow') {
+      return { ...siteConfig, ...SOW_SITE_OVERRIDES };
+    }
+    return siteConfig;
+  }, [activeBrand, siteConfig]);
+
+  function handleSelectBrand(nextBrand: BrandPromotion) {
+    setActiveBrand(nextBrand);
+    try {
+      localStorage.setItem('pwr_active_brand', nextBrand);
+    } catch {
+      // Ignore storage failures
+    }
+  }
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (nextUser) => {
@@ -78,8 +113,8 @@ function LeagueShell() {
   }, []);
 
   useEffect(() => {
-    document.title = `${siteConfig.brandName} — ${siteConfig.brandFullName}`;
-  }, [siteConfig.brandName, siteConfig.brandFullName]);
+    document.title = `${effectiveSiteConfig.brandName} — ${effectiveSiteConfig.brandFullName}`;
+  }, [effectiveSiteConfig.brandName, effectiveSiteConfig.brandFullName]);
 
   useEffect(() => {
     if (!authReady) return;
@@ -176,6 +211,66 @@ function LeagueShell() {
       }
     );
 
+    const chatQuery = query(
+      collection(db, 'rosterMessages'),
+      where('visibility', '==', 'public'),
+      limit(100)
+    );
+    const unsubChat = onSnapshot(
+      chatQuery,
+      (snap) => {
+        const list = snap.docs
+          .map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<RosterMessage, 'id'>),
+          }))
+          .sort((a, b) => {
+            const aTime = a.createdAt?.toMillis() || Date.now();
+            const bTime = b.createdAt?.toMillis() || Date.now();
+            return aTime - bTime;
+          });
+        setChatMessages(list);
+        setLoadingChat(false);
+      },
+      (error) => {
+        setLoadingChat(false);
+        handleFirestoreError(error, OperationType.LIST, 'rosterMessages');
+      }
+    );
+
+    const championshipsQuery = query(
+      collection(db, 'championships'),
+      where('visibility', '==', 'public'),
+      limit(25)
+    );
+    const unsubChampionships = onSnapshot(
+      championshipsQuery,
+      (snap) => {
+        const divisionOrder: Record<Championship['division'], number> = {
+          World: 0,
+          'Mid-Card': 1,
+          Hardcore: 2,
+          'Tag Team': 3,
+        };
+        const list = snap.docs
+          .map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<Championship, 'id'>),
+          }))
+          .sort((a, b) => {
+            const divDiff = (divisionOrder[a.division] ?? 9) - (divisionOrder[b.division] ?? 9);
+            if (divDiff !== 0) return divDiff;
+            return (a.createdAt?.toMillis() || 0) - (b.createdAt?.toMillis() || 0);
+          });
+        setChampionships(list);
+        setLoadingChampionships(false);
+      },
+      (error) => {
+        setLoadingChampionships(false);
+        handleFirestoreError(error, OperationType.LIST, 'championships');
+      }
+    );
+
     void (async () => {
       try {
         const seedDoc = await getDoc(doc(db, 'leagueMeta', 'seed_wwe_v1'));
@@ -188,8 +283,10 @@ function LeagueShell() {
     return () => {
       unsubConfig();
       unsubPlayers();
+      unsubChampionships();
       unsubTournaments();
       unsubMatches();
+      unsubChat();
     };
   }, [authReady]);
 
@@ -251,19 +348,21 @@ function LeagueShell() {
       <Navbar
         activeTab={activeTab}
         onSelectTab={navigateTo}
+        activeBrand={activeBrand}
+        onSelectBrand={handleSelectBrand}
         user={user}
         onSignIn={handleSignIn}
         onOpenCreateMatch={() => {
           setActiveTab('matches');
           setShowCreateMatchModal(true);
         }}
-        config={siteConfig}
+        config={effectiveSiteConfig}
       />
 
-      {siteConfig.announcementText.trim().length > 0 && (
+      {effectiveSiteConfig.announcementText.trim().length > 0 && (
         <div className="border-b border-white/10 bg-[#12151B]">
           <div className="max-w-7xl mx-auto px-6 py-2.5 text-xs text-center text-gray-200 font-medium">
-            {siteConfig.announcementText}
+            {effectiveSiteConfig.announcementText}
           </div>
         </div>
       )}
@@ -289,12 +388,41 @@ function LeagueShell() {
           activeTournamentCount={activeTournamentCount}
           completedMatchCount={completedMatchCount}
           topElo={topElo}
+          activeBrand={activeBrand}
+          onSelectBrand={handleSelectBrand}
           onNavigate={navigateTo}
           onPrimaryAction={() => (user ? navigateTo('tournaments') : handleSignIn())}
           isSignedIn={Boolean(user)}
           isAdmin={admin}
           onOpenCustomizer={() => setShowCustomizer(true)}
-          config={siteConfig}
+          config={effectiveSiteConfig}
+        />
+
+        <ChampionshipsView
+          championships={championships}
+          matches={matches}
+          players={players}
+          playersById={playersById}
+          loading={loadingChampionships}
+          myProfile={myProfile}
+          isAdmin={admin}
+          accentTheme={effectiveSiteConfig.accentTheme}
+          onRequireAuth={handleSignIn}
+          onGoToMatches={() => navigateTo('matches')}
+        />
+
+        <MatchCardSchedulerView
+          matches={matches}
+          players={players}
+          playersById={playersById}
+          championships={championships}
+          loading={loadingMatches}
+          myProfile={myProfile}
+          isAdmin={admin}
+          activeBrand={activeBrand}
+          accentTheme={effectiveSiteConfig.accentTheme}
+          onRequireAuth={handleSignIn}
+          onGoToMatches={() => navigateTo('matches')}
         />
 
         <div ref={mainSectionRef}>
@@ -334,6 +462,18 @@ function LeagueShell() {
             />
           )}
 
+          {activeTab === 'chat' && (
+            <RosterChatView
+              messages={chatMessages}
+              players={players}
+              loading={loadingChat}
+              myProfile={myProfile}
+              isAdmin={admin}
+              accentTheme={effectiveSiteConfig.accentTheme}
+              onRequireAuth={handleSignIn}
+            />
+          )}
+
           {activeTab === 'career' && (
             <CareerView
               user={user}
@@ -365,11 +505,19 @@ function LeagueShell() {
 
       <footer className="border-t border-white/10 mt-12">
         <div className="max-w-7xl mx-auto px-6 py-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-gray-500">
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3">
+            {activeBrand === 'sow' && (
+              <img
+                src={SOW_LOGO_URL}
+                alt="SOW Wrestling logo"
+                referrerPolicy="no-referrer"
+                className="h-7 w-12 object-cover rounded border border-white/15 shrink-0"
+              />
+            )}
             <span className="font-display text-base font-bold tracking-wider text-white">
-              {siteConfig.brandName}
+              {effectiveSiteConfig.brandName}
             </span>
-            <span>{siteConfig.footerTagline}</span>
+            <span>{effectiveSiteConfig.footerTagline}</span>
           </div>
           <div className="flex items-center gap-6">
             <button
@@ -377,21 +525,28 @@ function LeagueShell() {
               onClick={() => navigateTo('tournaments')}
               className="hover:text-gray-300 transition-colors"
             >
-              {siteConfig.navTournamentsLabel}
+              {effectiveSiteConfig.navTournamentsLabel}
             </button>
             <button
               type="button"
               onClick={() => navigateTo('matches')}
               className="hover:text-gray-300 transition-colors"
             >
-              {siteConfig.navMatchesLabel}
+              {effectiveSiteConfig.navMatchesLabel}
             </button>
             <button
               type="button"
               onClick={() => navigateTo('leaderboards')}
               className="hover:text-gray-300 transition-colors"
             >
-              {siteConfig.navRankingsLabel}
+              {effectiveSiteConfig.navRankingsLabel}
+            </button>
+            <button
+              type="button"
+              onClick={() => navigateTo('chat')}
+              className="hover:text-gray-300 transition-colors"
+            >
+              Roster Chat
             </button>
           </div>
         </div>

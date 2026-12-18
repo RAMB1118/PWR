@@ -80,6 +80,27 @@ export const DEFAULT_SITE_CONFIG: SiteConfig = {
   visibility: 'public',
 };
 
+export type BrandPromotion = 'pwr' | 'sow';
+
+export const SOW_LOGO_URL = '/assets/aistudio/IMG_2011_a18d4525.jpeg';
+
+export const SOW_SITE_OVERRIDES: Partial<SiteConfig> = {
+  brandName: 'SOW',
+  brandFullName: 'SOW Wrestling',
+  accentTheme: 'crimson',
+  heroKicker: 'Online WWE 2K Brand · SOW Wrestling Division',
+  heroTitle: 'Step Into SOW Wrestling, Claim Gold & Rule the Ring',
+  heroSubtitle:
+    'Battle inside the SOW Wrestling division across single-elimination brackets, Steel Cage and Extreme Rules bouts, and live Elo power rankings.',
+  heroCtaSignedIn: 'Enter SOW Bracket',
+  heroBannerCaption: 'SOW Wrestling Brand · PS5 / Xbox Series X / PC',
+  heroBannerTitle: 'SOW Wrestling Main Event Showdown',
+  heroImageUrl: SOW_LOGO_URL,
+  kpiTopEloLabel: 'SOW World Champion Elo',
+  footerTagline: 'SOW Wrestling · Online WWE 2K Tournaments, Match Cards & Championships',
+};
+
+
 export interface PlayerProfile {
   id: string;
   uid: string;
@@ -142,6 +163,10 @@ export interface MatchRecord {
   opponentGamertag?: string;
   tournamentId?: string;
   tournamentTitle?: string;
+  showTitle?: string;
+  scheduledAtLabel?: string;
+  championshipId?: string;
+  challengeId?: string;
   roundLabel: string;
   bracketSlot?: number;
   mode: GameMode;
@@ -155,6 +180,55 @@ export interface MatchRecord {
   visibility: 'public';
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
+}
+
+export type ChampionshipDivision = 'World' | 'Mid-Card' | 'Hardcore' | 'Tag Team';
+export type ChallengeStatus = 'pending' | 'accepted' | 'declined' | 'completed';
+
+export interface Championship {
+  id: string;
+  name: string;
+  division: ChampionshipDivision;
+  holderId?: string;
+  holderGamertag?: string;
+  defenses: number;
+  mode: GameMode;
+  stipulation: MatchStipulation;
+  platform: PlatformChoice;
+  minElo: number;
+  lastMatchId?: string;
+  visibility: 'public';
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface TitleChallenge {
+  id: string;
+  titleId: string;
+  challengerId: string;
+  challengerGamertag: string;
+  challengerElo: number;
+  championId?: string;
+  promoNote: string;
+  matchId?: string;
+  status: ChallengeStatus;
+  visibility: 'public';
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export type ChatChannel = 'locker-room' | 'callouts' | 'tag-partners';
+
+export interface RosterMessage {
+  id: string;
+  uid: string;
+  gamertag: string;
+  elo: number;
+  platform: PlayerPlatform;
+  channel: ChatChannel;
+  text: string;
+  visibility: 'public';
+  createdAt?: Timestamp;
 }
 
 export const ADMIN_EMAIL = 'cjonblock124@gmail.com';

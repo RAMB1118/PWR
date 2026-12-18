@@ -302,6 +302,22 @@
           "type": "string",
           "maxLength": 64
         },
+        "showTitle": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "scheduledAtLabel": {
+          "type": "string",
+          "maxLength": 48
+        },
+        "championshipId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "challengeId": {
+          "type": "string",
+          "maxLength": 128
+        },
         "roundLabel": {
           "type": "string",
           "minLength": 2,
@@ -459,6 +475,119 @@
         "updatedBy",
         "updatedAt"
       ]
+    },
+    "RosterMessage": {
+      "title": "RosterMessage",
+      "description": "Real-time locker room chat message posted by a verified WWE 2K roster competitor.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "gamertag": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 24
+        },
+        "elo": {
+          "type": "number"
+        },
+        "platform": {
+          "type": "string",
+          "enum": ["PS5", "Xbox Series X", "PC"]
+        },
+        "channel": {
+          "type": "string",
+          "enum": ["locker-room", "callouts", "tag-partners"]
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "gamertag", "elo", "platform", "channel", "text", "visibility", "createdAt"]
+    },
+    "Championship": {
+      "title": "Championship",
+      "description": "League title belt with division, current titleholder, defense count, match rules, and minimum Elo requirement.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 3, "maxLength": 64 },
+        "division": { "type": "string", "enum": ["World", "Mid-Card", "Hardcore", "Tag Team"] },
+        "holderId": { "type": "string", "maxLength": 128 },
+        "holderGamertag": { "type": "string", "maxLength": 24 },
+        "defenses": { "type": "number" },
+        "mode": {
+          "type": "string",
+          "enum": ["1v1 Singles", "Extreme Rules", "Steel Cage", "Hell in a Cell", "Ladder Match", "Tag Team 2v2"]
+        },
+        "stipulation": {
+          "type": "string",
+          "enum": ["Standard 1-Fall", "2-out-of-3 Falls", "Iron Man 15m", "No DQ"]
+        },
+        "platform": {
+          "type": "string",
+          "enum": ["Crossplay", "PS5", "Xbox Series X"]
+        },
+        "minElo": { "type": "number" },
+        "lastMatchId": { "type": "string", "maxLength": 128 },
+        "visibility": { "type": "string", "enum": ["public"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "name",
+        "division",
+        "defenses",
+        "mode",
+        "stipulation",
+        "platform",
+        "minElo",
+        "visibility",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TitleChallenge": {
+      "title": "TitleChallenge",
+      "description": "Official championship bout challenge submitted by a roster contender for a league title belt.",
+      "type": "object",
+      "properties": {
+        "titleId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "challengerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "challengerGamertag": { "type": "string", "minLength": 2, "maxLength": 24 },
+        "challengerElo": { "type": "number" },
+        "championId": { "type": "string", "maxLength": 128 },
+        "promoNote": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "matchId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["pending", "accepted", "declined", "completed"] },
+        "visibility": { "type": "string", "enum": ["public"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "titleId",
+        "challengerId",
+        "challengerGamertag",
+        "challengerElo",
+        "promoNote",
+        "status",
+        "visibility",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -493,6 +622,18 @@
     "/siteConfig/{configId}": {
       "schema": { "$ref": "#/entities/SiteConfig" },
       "description": "Owner-managed live site customization settings."
+    },
+    "/rosterMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/RosterMessage" },
+      "description": "Real-time roster chat channels for competitors."
+    },
+    "/championships/{titleId}": {
+      "schema": { "$ref": "#/entities/Championship" },
+      "description": "League championship belts, holders, and defense records."
+    },
+    "/championships/{titleId}/challenges/{challengeId}": {
+      "schema": { "$ref": "#/entities/TitleChallenge" },
+      "description": "Pending, active, and completed title challenges for each championship."
     }
   }
 }

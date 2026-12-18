@@ -1,12 +1,13 @@
 import {
   collection,
+  deleteDoc,
+  deleteField,
   doc,
   getDoc,
   increment,
   serverTimestamp,
   setDoc,
   updateDoc,
-  deleteDoc,
   writeBatch,
   type Timestamp,
 } from 'firebase/firestore';
@@ -15,6 +16,9 @@ import { db, handleFirestoreError, OperationType } from '../firebase';
 import {
   ADMIN_EMAIL,
   DEFAULT_SITE_CONFIG,
+  type Championship,
+  type ChampionshipDivision,
+  type ChatChannel,
   type GameMode,
   type MatchRecord,
   type MatchStipulation,
@@ -23,6 +27,7 @@ import {
   type PlayerProfile,
   type PlayerRegion,
   type SiteConfig,
+  type TitleChallenge,
   type Tournament,
   type TournamentParticipant,
 } from '../types';
@@ -855,4 +860,487 @@ export async function adminDeleteMatch(matchId: string): Promise<void> {
     handleFirestoreError(error, OperationType.DELETE, `matches/${matchId}`);
   }
 }
+
+export async function sendRosterMessage(
+  player: PlayerProfile,
+  channel: ChatChannel,
+  text: string
+): Promise<void> {
+  const cleaned = text.trim().slice(0, 400);
+  if (cleaned.length < 1) {
+    throw new Error('Message cannot be empty.');
+  }
+  const id = `msg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  try {
+    await setDoc(doc(db, 'rosterMessages', id), {
+      uid: player.uid,
+      gamertag: player.gamertag,
+      elo: player.elo,
+      platform: player.platform,
+      channel,
+      text: cleaned,
+      visibility: 'public',
+      createdAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `rosterMessages/${id}`);
+  }
+}
+
+export async function deleteRosterMessage(messageId: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'rosterMessages', messageId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `rosterMessages/${messageId}`);
+  }
+}
+
+export async function createChampionship(input: {
+  name: string;
+  division: ChampionshipDivision;
+  mode: GameMode;
+  stipulation: MatchStipulation;
+  platform: PlatformChoice;
+  minElo: number;
+  holder?: PlayerProfile | null;
+}): Promise<string> {
+  const cleanName = input.name.trim().slice(0, 64);
+  if (cleanName.length < 3) {
+    throw new Error('Championship name must be at least 3 characters.');
+  }
+  const id = `title_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  const payload: Record<string, unknown> = {
+    name: cleanName,
+    division: input.division,
+    defenses: 0,
+    mode: input.mode,
+    stipulation: input.stipulation,
+    platform: input.platform,
+    minElo: Math.max(100, Math.min(4000, Math.round(input.minElo))),
+    visibility: 'public',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+
+  if (input.holder) {
+    payload.holderId = input.holder.uid;
+    payload.holderGamertag = input.holder.gamertag;
+  }
+
+  try {
+    await setDoc(doc(db, 'championships', id), payload);
+    return id;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `championships/${id}`);
+  }
+}
+
+export async function seedDefaultChampionships(players: PlayerProfile[]): Promise<void> {
+  const sorted = [...players].sort((a, b) => b.elo - a.elo);
+  const top1 = sorted[0];
+  const top2 = sorted[1];
+
+  const defaults: Array<{
+    id: string;
+    name: string;
+    division: ChampionshipDivision;
+    mode: GameMode;
+    stipulation: MatchStipulation;
+    platform: PlatformChoice;
+    minElo: number;
+    holder?: PlayerProfile;
+  }> = [
+    {
+      id: 'title_pwr_world',
+      name: 'PWR World Heavyweight Championship',
+      division: 'World',
+      mode: '1v1 Singles',
+      stipulation: 'Standard 1-Fall',
+      platform: 'Crossplay',
+      minElo: 1200,
+      holder: top1,
+    },
+    {
+      id: 'title_pwr_intercontinental',
+      name: 'PWR Intercontinental Championship',
+      division: 'Mid-Card',
+      mode: 'Steel Cage',
+      stipulation: 'Standard 1-Fall',
+      platform: 'Crossplay',
+      minElo: 1100,
+      holder: top2,
+    },
+    {
+      id: 'title_pwr_hardcore',
+      name: 'PWR Hardcore 24/7 Championship',
+      division: 'Hardcore',
+      mode: 'Extreme Rules',
+      stipulation: 'No DQ',
+      platform: 'Crossplay',
+      minElo: 1000,
+    },
+    {
+      id: 'title_pwr_tag',
+      name: 'PWR World Tag Team Championship',
+      division: 'Tag Team',
+      mode: 'Tag Team 2v2',
+      stipulation: '2-out-of-3 Falls',
+      platform: 'Crossplay',
+      minElo: 1000,
+    },
+  ];
+
+  const batch = writeBatch(db);
+  for (const belt of defaults) {
+    const data: Record<string, unknown> = {
+      name: belt.name,
+      division: belt.division,
+      defenses: 0,
+      mode: belt.mode,
+      stipulation: belt.stipulation,
+      platform: belt.platform,
+      minElo: belt.minElo,
+      visibility: 'public',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    };
+    if (belt.holder) {
+      data.holderId = belt.holder.uid;
+      data.holderGamertag = belt.holder.gamertag;
+    }
+    batch.set(doc(db, 'championships', belt.id), data);
+  }
+
+  try {
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'championships');
+  }
+}
+
+export async function issueTitleChallenge(
+  championship: Championship,
+  challenger: PlayerProfile,
+  promoNote: string
+): Promise<string> {
+  if (championship.holderId === challenger.uid) {
+    throw new Error('You already hold this championship.');
+  }
+  if (challenger.elo < championship.minElo) {
+    throw new Error(`Requires at least ${championship.minElo} Elo to challenge for this title.`);
+  }
+  const cleanPromo = promoNote.trim().slice(0, 160);
+  if (cleanPromo.length < 2) {
+    throw new Error('Enter a short callout promo (at least 2 characters).');
+  }
+
+  const challengeId = `chl_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const payload: Record<string, unknown> = {
+    titleId: championship.id,
+    challengerId: challenger.uid,
+    challengerGamertag: challenger.gamertag,
+    challengerElo: challenger.elo,
+    promoNote: cleanPromo,
+    status: 'pending',
+    visibility: 'public',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+
+  if (championship.holderId) {
+    payload.championId = championship.holderId;
+  }
+
+  try {
+    await setDoc(doc(db, 'championships', championship.id, 'challenges', challengeId), payload);
+    return challengeId;
+  } catch (error) {
+    handleFirestoreError(
+      error,
+      OperationType.CREATE,
+      `championships/${championship.id}/challenges/${challengeId}`
+    );
+  }
+}
+
+export async function withdrawTitleChallenge(titleId: string, challengeId: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'championships', titleId, 'challenges', challengeId));
+  } catch (error) {
+    handleFirestoreError(
+      error,
+      OperationType.DELETE,
+      `championships/${titleId}/challenges/${challengeId}`
+    );
+  }
+}
+
+export async function acceptTitleChallenge(
+  championship: Championship,
+  challenge: TitleChallenge,
+  holder: PlayerProfile
+): Promise<string> {
+  if (championship.holderId !== holder.uid) {
+    throw new Error('Only the reigning champion can accept this title defense.');
+  }
+  if (challenge.status !== 'pending') {
+    throw new Error('This challenge is no longer pending.');
+  }
+
+  const matchId = `m_title_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  const roundLabel = `${championship.division} Title Bout`.slice(0, 32);
+
+  const batch = writeBatch(db);
+  batch.set(doc(db, 'matches', matchId), {
+    hostId: holder.uid,
+    hostGamertag: holder.gamertag,
+    opponentId: challenge.challengerId,
+    opponentGamertag: challenge.challengerGamertag,
+    championshipId: championship.id,
+    challengeId: challenge.id,
+    roundLabel,
+    mode: championship.mode,
+    platform: championship.platform,
+    quarterLength: championship.stipulation,
+    hostScore: 0,
+    opponentScore: 0,
+    status: 'in_progress',
+    visibility: 'public',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+
+  batch.update(doc(db, 'championships', championship.id, 'challenges', challenge.id), {
+    status: 'accepted',
+    matchId,
+    updatedAt: serverTimestamp(),
+  });
+
+  try {
+    await batch.commit();
+    return matchId;
+  } catch (error) {
+    handleFirestoreError(
+      error,
+      OperationType.WRITE,
+      `championships/${championship.id}/challenges/${challenge.id}`
+    );
+  }
+}
+
+export async function declineTitleChallenge(titleId: string, challengeId: string): Promise<void> {
+  try {
+    await updateDoc(doc(db, 'championships', titleId, 'challenges', challengeId), {
+      status: 'declined',
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(
+      error,
+      OperationType.UPDATE,
+      `championships/${titleId}/challenges/${challengeId}`
+    );
+  }
+}
+
+export async function adminBookVacantTitleBout(
+  championship: Championship,
+  challengerA: TitleChallenge,
+  challengerB: TitleChallenge
+): Promise<string> {
+  if (challengerA.challengerId === challengerB.challengerId) {
+    throw new Error('Select two different challengers for a vacant championship bout.');
+  }
+
+  const matchId = `m_title_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+  const roundLabel = `Vacant ${championship.division} Title`.slice(0, 32);
+
+  const batch = writeBatch(db);
+  batch.set(doc(db, 'matches', matchId), {
+    hostId: challengerA.challengerId,
+    hostGamertag: challengerA.challengerGamertag,
+    opponentId: challengerB.challengerId,
+    opponentGamertag: challengerB.challengerGamertag,
+    championshipId: championship.id,
+    challengeId: challengerA.id,
+    roundLabel,
+    mode: championship.mode,
+    platform: championship.platform,
+    quarterLength: championship.stipulation,
+    hostScore: 0,
+    opponentScore: 0,
+    status: 'in_progress',
+    visibility: 'public',
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+
+  batch.update(doc(db, 'championships', championship.id, 'challenges', challengerA.id), {
+    status: 'accepted',
+    matchId,
+    updatedAt: serverTimestamp(),
+  });
+  batch.update(doc(db, 'championships', championship.id, 'challenges', challengerB.id), {
+    status: 'accepted',
+    matchId,
+    updatedAt: serverTimestamp(),
+  });
+
+  try {
+    await batch.commit();
+    return matchId;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `championships/${championship.id}`);
+  }
+}
+
+export async function claimChampionshipBelt(
+  championship: Championship,
+  match: MatchRecord,
+  winnerGamertag: string,
+  linkedChallengeIds: string[]
+): Promise<void> {
+  if (match.status !== 'completed' || !match.winnerId) {
+    throw new Error('The title match must be completed before claiming the belt.');
+  }
+  if (match.championshipId !== championship.id) {
+    throw new Error('Match does not match this championship.');
+  }
+
+  const retained = championship.holderId === match.winnerId;
+  const nextDefenses = retained ? championship.defenses + 1 : 0;
+
+  const batch = writeBatch(db);
+  batch.update(doc(db, 'championships', championship.id), {
+    holderId: match.winnerId,
+    holderGamertag: winnerGamertag.slice(0, 24),
+    defenses: nextDefenses,
+    lastMatchId: match.id,
+    updatedAt: serverTimestamp(),
+  });
+
+  for (const chId of linkedChallengeIds) {
+    batch.update(doc(db, 'championships', championship.id, 'challenges', chId), {
+      status: 'completed',
+      updatedAt: serverTimestamp(),
+    });
+  }
+
+  try {
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `championships/${championship.id}`);
+  }
+}
+
+export async function adminAssignChampionshipHolder(
+  titleId: string,
+  player: PlayerProfile | null
+): Promise<void> {
+  try {
+    if (player) {
+      await updateDoc(doc(db, 'championships', titleId), {
+        holderId: player.uid,
+        holderGamertag: player.gamertag,
+        defenses: 0,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await updateDoc(doc(db, 'championships', titleId), {
+        holderId: deleteField(),
+        holderGamertag: deleteField(),
+        defenses: 0,
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `championships/${titleId}`);
+  }
+}
+
+export async function adminDeleteChampionship(titleId: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'championships', titleId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `championships/${titleId}`);
+  }
+}
+
+export interface ScheduledBoutInput {
+  roundLabel: string;
+  host: PlayerProfile;
+  opponent?: PlayerProfile | null;
+  mode: GameMode;
+  platform: PlatformChoice;
+  stipulation: MatchStipulation;
+  championshipId?: string;
+}
+
+export async function scheduleMatchCard(input: {
+  showTitle: string;
+  scheduledAtLabel: string;
+  bouts: ScheduledBoutInput[];
+}): Promise<number> {
+  const cleanShow = input.showTitle.trim().slice(0, 64);
+  const cleanTime = input.scheduledAtLabel.trim().slice(0, 48);
+
+  if (cleanShow.length < 2) {
+    throw new Error('Show or event name must be at least 2 characters.');
+  }
+  if (cleanTime.length < 2) {
+    throw new Error('Enter a scheduled date or time (e.g. Fri · 8:30 PM EST).');
+  }
+  if (input.bouts.length === 0 || input.bouts.length > 16) {
+    throw new Error('A scheduled match card can have between 1 and 16 bouts.');
+  }
+
+  const batch = writeBatch(db);
+  const baseStamp = Date.now();
+
+  input.bouts.forEach((bout, idx) => {
+    if (bout.opponent && bout.opponent.uid === bout.host.uid) {
+      throw new Error(`Bout ${idx + 1}: Corner 1 and Corner 2 must be different superstars.`);
+    }
+
+    const matchId = `m_card_${baseStamp}_${idx + 1}_${Math.random().toString(36).slice(2, 5)}`;
+    const cleanRound = bout.roundLabel.trim().slice(0, 32) || `Match ${idx + 1}`;
+
+    const docData: Record<string, unknown> = {
+      hostId: bout.host.uid,
+      hostGamertag: bout.host.gamertag,
+      showTitle: cleanShow,
+      scheduledAtLabel: cleanTime,
+      roundLabel: cleanRound.length >= 2 ? cleanRound : `Bout ${idx + 1}`,
+      bracketSlot: idx + 1,
+      mode: bout.mode,
+      platform: bout.platform,
+      quarterLength: bout.stipulation,
+      hostScore: 0,
+      opponentScore: 0,
+      status: bout.opponent ? 'in_progress' : 'open',
+      visibility: 'public',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    };
+
+    if (bout.opponent) {
+      docData.opponentId = bout.opponent.uid;
+      docData.opponentGamertag = bout.opponent.gamertag;
+    }
+    if (bout.championshipId) {
+      docData.championshipId = bout.championshipId;
+    }
+
+    batch.set(doc(db, 'matches', matchId), docData);
+  });
+
+  try {
+    await batch.commit();
+    return input.bouts.length;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, 'matches');
+  }
+}
+
+
 

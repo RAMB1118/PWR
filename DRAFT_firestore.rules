@@ -143,7 +143,8 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'hostId', 'hostGamertag', 'opponentId', 'opponentGamertag',
-          'tournamentId', 'tournamentTitle', 'roundLabel', 'bracketSlot',
+          'tournamentId', 'tournamentTitle', 'showTitle', 'scheduledAtLabel',
+          'championshipId', 'challengeId', 'roundLabel', 'bracketSlot',
           'mode', 'platform', 'quarterLength', 'hostScore', 'opponentScore',
           'reportedBy', 'winnerId', 'status', 'visibility', 'createdAt', 'updatedAt'
         ])
@@ -153,6 +154,10 @@ service cloud.firestore {
         && (!('opponentGamertag' in data) || (data.opponentGamertag is string && data.opponentGamertag.size() <= 24))
         && (!('tournamentId' in data) || (data.tournamentId is string && data.tournamentId.size() <= 128))
         && (!('tournamentTitle' in data) || (data.tournamentTitle is string && data.tournamentTitle.size() <= 64))
+        && (!('showTitle' in data) || (data.showTitle is string && data.showTitle.size() >= 2 && data.showTitle.size() <= 64))
+        && (!('scheduledAtLabel' in data) || (data.scheduledAtLabel is string && data.scheduledAtLabel.size() >= 2 && data.scheduledAtLabel.size() <= 48))
+        && (!('championshipId' in data) || (data.championshipId is string && data.championshipId.size() <= 128))
+        && (!('challengeId' in data) || (data.challengeId is string && data.challengeId.size() <= 128))
         && data.roundLabel is string && data.roundLabel.size() >= 2 && data.roundLabel.size() <= 32
         && (!('bracketSlot' in data) || (data.bracketSlot is number && data.bracketSlot >= 1 && data.bracketSlot <= 16))
         && data.mode is string && data.mode in ['1v1 Singles', 'Extreme Rules', 'Steel Cage', 'Hell in a Cell', 'Ladder Match', 'Tag Team 2v2']
@@ -223,6 +228,71 @@ service cloud.firestore {
         && data.footerTagline is string && data.footerTagline.size() >= 2 && data.footerTagline.size() <= 120
         && data.visibility == 'public'
         && isValidId(data.updatedBy)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRosterMessage(data) {
+      return data.keys().hasAll([
+          'uid', 'gamertag', 'elo', 'platform', 'channel', 'text', 'visibility', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'gamertag', 'elo', 'platform', 'channel', 'text', 'visibility', 'createdAt'
+        ])
+        && isValidId(data.uid)
+        && data.gamertag is string && data.gamertag.size() >= 2 && data.gamertag.size() <= 24
+        && data.elo is number && data.elo >= 100 && data.elo <= 4000
+        && data.platform is string && data.platform in ['PS5', 'Xbox Series X', 'PC']
+        && data.channel is string && data.channel in ['locker-room', 'callouts', 'tag-partners']
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 400
+        && data.visibility == 'public'
+        && data.createdAt is timestamp;
+    }
+
+    function isValidChampionship(data) {
+      return data.keys().hasAll([
+          'name', 'division', 'defenses', 'mode', 'stipulation',
+          'platform', 'minElo', 'visibility', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'name', 'division', 'holderId', 'holderGamertag', 'defenses',
+          'mode', 'stipulation', 'platform', 'minElo', 'lastMatchId',
+          'visibility', 'createdAt', 'updatedAt'
+        ])
+        && data.name is string && data.name.size() >= 3 && data.name.size() <= 64
+        && data.division is string && data.division in ['World', 'Mid-Card', 'Hardcore', 'Tag Team']
+        && (!('holderId' in data) || (data.holderId is string && data.holderId.size() <= 128))
+        && (!('holderGamertag' in data) || (data.holderGamertag is string && data.holderGamertag.size() <= 24))
+        && data.defenses is number && data.defenses >= 0 && data.defenses <= 10000
+        && data.mode is string && data.mode in ['1v1 Singles', 'Extreme Rules', 'Steel Cage', 'Hell in a Cell', 'Ladder Match', 'Tag Team 2v2']
+        && data.stipulation is string && data.stipulation in ['Standard 1-Fall', '2-out-of-3 Falls', 'Iron Man 15m', 'No DQ']
+        && data.platform is string && data.platform in ['Crossplay', 'PS5', 'Xbox Series X']
+        && data.minElo is number && data.minElo >= 100 && data.minElo <= 4000
+        && (!('lastMatchId' in data) || (data.lastMatchId is string && data.lastMatchId.size() <= 128))
+        && data.visibility == 'public'
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTitleChallenge(data, titleId, challengeId) {
+      return data.keys().hasAll([
+          'titleId', 'challengerId', 'challengerGamertag', 'challengerElo',
+          'promoNote', 'status', 'visibility', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'titleId', 'challengerId', 'challengerGamertag', 'challengerElo',
+          'championId', 'promoNote', 'matchId', 'status', 'visibility', 'createdAt', 'updatedAt'
+        ])
+        && data.titleId == titleId
+        && isValidId(challengeId)
+        && isValidId(data.challengerId)
+        && data.challengerGamertag is string && data.challengerGamertag.size() >= 2 && data.challengerGamertag.size() <= 24
+        && data.challengerElo is number && data.challengerElo >= 100 && data.challengerElo <= 4000
+        && (!('championId' in data) || (data.championId is string && data.championId.size() <= 128))
+        && data.promoNote is string && data.promoNote.size() >= 2 && data.promoNote.size() <= 160
+        && (!('matchId' in data) || (data.matchId is string && data.matchId.size() <= 128))
+        && data.status is string && data.status in ['pending', 'accepted', 'declined', 'completed']
+        && data.visibility == 'public'
+        && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
 
@@ -428,6 +498,19 @@ service cloud.firestore {
             && incoming().status in ['open', 'in_progress']
             && exists(/databases/$(database)/documents/tournaments/$(incoming().tournamentId))
             && get(/databases/$(database)/documents/tournaments/$(incoming().tournamentId)).data.organizerId == request.auth.uid
+          ) || (
+            // Titleholder accepting a pending championship challenge
+            'championshipId' in incoming()
+            && 'challengeId' in incoming()
+            && isValidId(incoming().championshipId)
+            && isValidId(incoming().challengeId)
+            && incoming().hostId == request.auth.uid
+            && incoming().hostScore == 0
+            && incoming().opponentScore == 0
+            && incoming().status == 'in_progress'
+            && get(/databases/$(database)/documents/championships/$(incoming().championshipId)).data.holderId == request.auth.uid
+            && get(/databases/$(database)/documents/championships/$(incoming().championshipId)/challenges/$(incoming().challengeId)).data.status == 'pending'
+            && get(/databases/$(database)/documents/championships/$(incoming().championshipId)/challenges/$(incoming().challengeId)).data.challengerId == incoming().opponentId
           )
         );
 
@@ -522,6 +605,107 @@ service cloud.firestore {
         && incoming().updatedBy == request.auth.uid
         && incoming().updatedAt == request.time;
       allow delete: if isAdmin() && isValidId(configId);
+    }
+
+    // 8. Real-Time Roster Chat Messages
+    match /rosterMessages/{messageId} {
+      allow get: if isValidId(messageId) && (resource == null || existing().visibility == 'public');
+      allow list: if existing().visibility == 'public';
+      allow create: if isVerified()
+        && isValidId(messageId)
+        && isValidRosterMessage(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(messageId) && (
+        isAdmin() || (isVerified() && isOwner(existing().uid))
+      );
+    }
+
+    // 9. Championships & Title Challenges
+    match /championships/{titleId} {
+      allow get: if isValidId(titleId) && (resource == null || existing().visibility == 'public');
+      allow list: if existing().visibility == 'public';
+      allow create: if isAdmin()
+        && isValidId(titleId)
+        && isValidChampionship(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(titleId)
+        && isValidChampionship(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() || (
+            // Winner claims belt or champion logs defense from a completed championship match
+            incoming().diff(existing()).affectedKeys().hasOnly(['holderId', 'holderGamertag', 'defenses', 'lastMatchId', 'updatedAt'])
+            && 'holderId' in incoming()
+            && 'holderGamertag' in incoming()
+            && 'lastMatchId' in incoming()
+            && isValidId(incoming().lastMatchId)
+            && request.auth.uid == incoming().holderId
+            && (!('lastMatchId' in existing()) || existing().lastMatchId != incoming().lastMatchId)
+            && get(/databases/$(database)/documents/matches/$(incoming().lastMatchId)).data.status == 'completed'
+            && get(/databases/$(database)/documents/matches/$(incoming().lastMatchId)).data.championshipId == titleId
+            && get(/databases/$(database)/documents/matches/$(incoming().lastMatchId)).data.winnerId == incoming().holderId
+            && (
+              (('holderId' in existing()) && existing().holderId == incoming().holderId && incoming().defenses == existing().defenses + 1) ||
+              ((!('holderId' in existing()) || existing().holderId != incoming().holderId) && incoming().defenses == 0)
+            )
+          )
+        );
+      allow delete: if isAdmin() && isValidId(titleId);
+
+      match /challenges/{challengeId} {
+        allow get: if isValidId(titleId) && isValidId(challengeId) && (resource == null || existing().visibility == 'public');
+        allow list: if existing().visibility == 'public';
+        allow create: if isVerified()
+          && isValidId(titleId)
+          && isValidId(challengeId)
+          && isValidTitleChallenge(incoming(), titleId, challengeId)
+          && incoming().challengerId == request.auth.uid
+          && incoming().status == 'pending'
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/championships/$(titleId));
+        allow update: if isVerified()
+          && isValidId(titleId)
+          && isValidId(challengeId)
+          && isValidTitleChallenge(incoming(), titleId, challengeId)
+          && incoming().challengerId == existing().challengerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin() || (
+              // Current titleholder accepts or declines pending challenge
+              get(/databases/$(database)/documents/championships/$(titleId)).data.holderId == request.auth.uid
+              && existing().status == 'pending'
+              && incoming().status in ['accepted', 'declined']
+              && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'matchId', 'updatedAt'])
+            ) || (
+              // Match participant marks accepted challenge completed alongside completed match
+              existing().status == 'accepted'
+              && incoming().status == 'completed'
+              && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+              && (
+                request.auth.uid == existing().challengerId ||
+                request.auth.uid == get(/databases/$(database)/documents/championships/$(titleId)).data.holderId ||
+                (
+                  'matchId' in existing()
+                  && get(/databases/$(database)/documents/matches/$(existing().matchId)).data.status == 'completed'
+                  && (
+                    request.auth.uid == get(/databases/$(database)/documents/matches/$(existing().matchId)).data.hostId ||
+                    request.auth.uid == get(/databases/$(database)/documents/matches/$(existing().matchId)).data.opponentId
+                  )
+                )
+              )
+            )
+          );
+        allow delete: if isValidId(titleId) && isValidId(challengeId) && (
+          isAdmin() || (isVerified() && existing().status == 'pending' && isOwner(existing().challengerId))
+        );
+      }
     }
   }
 }
